@@ -81,10 +81,10 @@ type NYSETransaction struct {
 	Dividend                      map[string]any             `json:"dividend,omitempty"`
 	DNB                           bool                       `json:"dnb"`
 	FeeBase                       FlexibleFloat64            `json:"feeBase"`
-	FeeExchange                   int                        `json:"feeExchange"`
+	FeeExchange                   FlexibleFloat64            `json:"feeExchange"`
 	FeeSEC                        float64                    `json:"feeSec"`
 	FeeTAF                        float64                    `json:"feeTaf"`
-	FeeXtraShares                 int                        `json:"feeXtraShares"`
+	FeeXtraShares                 FlexibleFloat64            `json:"feeXtraShares"`
 	FillPrice                     float64                    `json:"fillPx"`
 	FillQuantity                  float64                    `json:"fillQty"`
 	FinancialTransactionID        string                     `json:"finTranID"`
@@ -96,12 +96,12 @@ type NYSETransaction struct {
 	PositionDelta                 *FlexibleFloat64           `json:"positionDelta,omitempty"`
 	SendCommissionToInteliclear   bool                       `json:"sendCommissionToInteliclear"`
 	Symbol                        string                     `json:"symbol,omitempty"`
-	SystemAmount                  int                        `json:"systemAmount"`
+	SystemAmount                  FlexibleFloat64            `json:"systemAmount"`
 	TransactionAmount             float64                    `json:"tranAmount"`
 	TransactionSource             string                     `json:"tranSource"`
 	TransactionWhen               FlexibleTime               `json:"tranWhen"`
 	UpdatedReason                 string                     `json:"updatedReason,omitempty"`
-	WLPAmount                     int                        `json:"wlpAmount"`
+	WLPAmount                     FlexibleFloat64            `json:"wlpAmount"`
 	WLPFinancialTransactionTypeID string                     `json:"wlpFinTranTypeID,omitempty"`
 }
 

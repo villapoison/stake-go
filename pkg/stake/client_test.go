@@ -284,7 +284,7 @@ func TestTransactionsDecodeLiveSchemaDrift(t *testing.T) {
 				t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`[{"feeBase":0.0}]`))
+			_, _ = w.Write([]byte(`[{"feeBase":0.0,"feeExchange":0.0,"feeXtraShares":0.0,"systemAmount":0.0,"wlpAmount":0.0}]`))
 		}))
 		defer server.Close()
 
@@ -296,7 +296,7 @@ func TestTransactionsDecodeLiveSchemaDrift(t *testing.T) {
 		if err != nil {
 			t.Fatalf("List: %v", err)
 		}
-		if len(transactions) != 1 || transactions[0].FeeBase != 0 {
+		if len(transactions) != 1 || transactions[0].FeeBase != 0 || transactions[0].FeeExchange != 0 || transactions[0].FeeXtraShares != 0 || transactions[0].SystemAmount != 0 || transactions[0].WLPAmount != 0 {
 			t.Fatalf("unexpected transactions: %+v", transactions)
 		}
 	})
