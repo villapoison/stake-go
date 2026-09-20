@@ -277,6 +277,53 @@ func TestASXTransactionsQuery(t *testing.T) {
 	}
 }
 
+func TestTransactionsDecodeLiveSchemaDrift(t *testing.T) {
+	t.Run("NYSE decimal fee base", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost || r.URL.Path != "/api/users/accounts/accountTransactions" {
+				t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`[{"feeBase":0.0}]`))
+		}))
+		defer server.Close()
+
+		client, err := NewClient(WithBaseURL(server.URL), WithSessionToken("token"))
+		if err != nil {
+			t.Fatalf("NewClient: %v", err)
+		}
+		transactions, err := client.NYSE.Transactions.List(context.Background(), NYSETransactionRecordRequest{})
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		if len(transactions) != 1 || transactions[0].FeeBase != 0 {
+			t.Fatalf("unexpected transactions: %+v", transactions)
+		}
+	})
+
+	t.Run("ASX string contract note number", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet || r.URL.Path != "/api/asx/orders/tradeActivity" {
+				t.Fatalf("unexpected %s %s", r.Method, r.URL.Path)
+			}
+			writeJSON(t, w, map[string]any{"items": []map[string]any{{"contractNoteNumbers": []string{"CN-123"}}}})
+		}))
+		defer server.Close()
+
+		client, err := NewClient(WithBaseURL(server.URL), WithSessionToken("token"))
+		if err != nil {
+			t.Fatalf("NewClient: %v", err)
+		}
+		transactions, err := client.ASX.Transactions.List(context.Background(), ASXTransactionRecordRequest{})
+		if err != nil {
+			t.Fatalf("List: %v", err)
+		}
+		if len(transactions.Transactions) != 1 || transactions.Transactions[0].ContractNoteNumbers[0] != "CN-123" {
+			t.Fatalf("unexpected transactions: %+v", transactions)
+		}
+	})
+}
+
 func TestNYSEProductDecodesDecimalIntegerCounters(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/products/searchProduct" {

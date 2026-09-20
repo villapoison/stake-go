@@ -80,7 +80,7 @@ type NYSETransaction struct {
 	DividendTax                   map[string]any             `json:"dividendTax,omitempty"`
 	Dividend                      map[string]any             `json:"dividend,omitempty"`
 	DNB                           bool                       `json:"dnb"`
-	FeeBase                       int                        `json:"feeBase"`
+	FeeBase                       FlexibleFloat64            `json:"feeBase"`
 	FeeExchange                   int                        `json:"feeExchange"`
 	FeeSEC                        float64                    `json:"feeSec"`
 	FeeTAF                        float64                    `json:"feeTaf"`
@@ -175,7 +175,7 @@ type ASXTransaction struct {
 	CompletedTimestamp   *FlexibleTime    `json:"completedTimestamp,omitempty"`
 	Consideration        *FlexibleFloat64 `json:"consideration,omitempty"`
 	ContractNoteNumber   *FlexibleInt     `json:"contractNoteNumber,omitempty"`
-	ContractNoteNumbers  []int            `json:"contractNoteNumbers,omitempty"`
+	ContractNoteNumbers  []FlexibleString `json:"contractNoteNumbers,omitempty"`
 	ContractNoteReceived *bool            `json:"contractNoteReceived,omitempty"`
 	EffectivePrice       *FlexibleFloat64 `json:"effectivePrice,omitempty"`
 	ExecutionDate        *FlexibleTime    `json:"executionDate,omitempty"`
