@@ -225,7 +225,46 @@ func (s *NYSETradesService) trade(ctx context.Context, endpoint string, request 
 	return &trade, nil
 }
 
+// Stake's transaction feed can lag the order POST (an order may be live and filled while the feed
+// does not list it yet), and one order can appear as several rows (PART + FULL fills). The
+// verification therefore polls a few times, collects *every* row that belongs to the order, and
+// fails closed (an error, never a silent success) if the order is still not listed at the end.
+// Variables, not constants, so tests can shrink them.
+var (
+	verifyTradeAttempts = 6
+	verifyTradeDelay    = 2 * time.Second
+)
+
 func (s *NYSETradesService) verifySuccessfulTrade(ctx context.Context, trade NYSETradeResponse) error {
+	var lastErr error
+	for attempt := 1; attempt <= verifyTradeAttempts; attempt++ {
+		matched, err := s.verifyTradeOnce(ctx, trade)
+		if err == nil && matched {
+			return nil
+		}
+		if err != nil {
+			if errors.Is(err, errTradeRejected) {
+				return err // a failed-order reason is final, never retried away
+			}
+			lastErr = err
+		}
+		if attempt == verifyTradeAttempts {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(verifyTradeDelay):
+		}
+	}
+	return lastErr
+}
+
+var errTradeRejected = errors.New("trade rejected")
+
+// verifyTradeOnce fetches the feed once. matched is true when at least one row carries the order id
+// and none of the rows for that order carries a failure reason.
+func (s *NYSETradesService) verifyTradeOnce(ctx context.Context, trade NYSETradeResponse) (bool, error) {
 	var response struct {
 		Transactions []struct {
 			OrderID       string `json:"orderId"`
@@ -234,27 +273,36 @@ func (s *NYSETradesService) verifySuccessfulTrade(ctx context.Context, trade NYS
 		} `json:"transactions"`
 	}
 	if err := s.client.do(ctx, http.MethodGet, NYSE.Transactions, nil, &response); err != nil {
-		return err
+		return false, err
 	}
 	if len(response.Transactions) == 0 {
-		return fmt.Errorf("%w: no transaction found", ErrTradeFailed)
+		return false, fmt.Errorf("%w: no transaction found", ErrTradeFailed)
 	}
 
+	rows := 0
+	seen := []string{}
 	for _, transaction := range response.Transactions {
 		orderID := transaction.OrderID
 		if orderID == "" {
 			orderID = transaction.OrderIDAlt
 		}
-		if orderID != trade.DWOrderID {
+		if len(seen) < 5 {
+			seen = append(seen, orderID)
+		}
+		if trade.DWOrderID == "" || orderID != trade.DWOrderID {
 			continue
 		}
+		rows++
+		// every row of a split fill is checked, not only the first
 		if failedTransactionPattern.MatchString(transaction.UpdatedReason) {
-			return fmt.Errorf("%w: %s", ErrTradeFailed, transaction.UpdatedReason)
+			return false, fmt.Errorf("%w: %w: %s", ErrTradeFailed, errTradeRejected, transaction.UpdatedReason)
 		}
-		return nil
 	}
-
-	return fmt.Errorf("%w: matching transaction not found", ErrTradeFailed)
+	if rows == 0 {
+		return false, fmt.Errorf("%w: matching transaction not found (order %q; %d feed rows, first order ids %v)",
+			ErrTradeFailed, trade.DWOrderID, len(response.Transactions), seen)
+	}
+	return true, nil
 }
 
 // ASXTradeType is the Australian-market order type used by trade requests.
