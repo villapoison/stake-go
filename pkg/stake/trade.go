@@ -18,6 +18,15 @@ const (
 	NYSETradeTypeMarket NYSETradeType = "market"
 	NYSETradeTypeLimit  NYSETradeType = "limit"
 	NYSETradeTypeStop   NYSETradeType = "stop"
+
+	// Stake's web app sends US sell orders with uppercase order types, and market sells
+	// with timeInForce "GFD". Lowercase sell order types are the suspected cause of
+	// POST /api/sellorders rejections with 400 "Unable to determine pricing". Buys keep the lowercase values.
+	nyseSellOrderTypeMarket NYSETradeType = "MARKET"
+	nyseSellOrderTypeLimit  NYSETradeType = "LIMIT"
+	nyseSellOrderTypeStop   NYSETradeType = "STOP"
+
+	nyseTimeInForceGoodForDay = "GFD"
 )
 
 // NYSEMarketBuyRequest buys by cash amount at market price.
@@ -134,22 +143,23 @@ func (r NYSEStopBuyRequest) payload(userID, itemID string) (map[string]any, erro
 }
 
 func (r NYSELimitSellRequest) payload(userID, itemID string) (map[string]any, error) {
-	payload := baseNYSETradePayload(userID, itemID, NYSETradeTypeLimit, r.Comments)
+	payload := baseNYSETradePayload(userID, itemID, nyseSellOrderTypeLimit, r.Comments)
 	payload["limitPrice"] = r.LimitPrice
 	payload["quantity"] = r.Quantity
 	return payload, nil
 }
 
 func (r NYSEStopSellRequest) payload(userID, itemID string) (map[string]any, error) {
-	payload := baseNYSETradePayload(userID, itemID, NYSETradeTypeStop, r.Comments)
+	payload := baseNYSETradePayload(userID, itemID, nyseSellOrderTypeStop, r.Comments)
 	payload["quantity"] = r.Quantity
 	payload["stopPrice"] = r.StopPrice
 	return payload, nil
 }
 
 func (r NYSEMarketSellRequest) payload(userID, itemID string) (map[string]any, error) {
-	payload := baseNYSETradePayload(userID, itemID, NYSETradeTypeMarket, r.Comments)
+	payload := baseNYSETradePayload(userID, itemID, nyseSellOrderTypeMarket, r.Comments)
 	payload["quantity"] = r.Quantity
+	payload["timeInForce"] = nyseTimeInForceGoodForDay
 	return payload, nil
 }
 
